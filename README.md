@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src=".github/assets/project-banner.svg" alt="Tukk by vkardin" width="100%">
+<img src=".github/assets/banner-en.png" alt="Tukk: Shake the phone, the flashlight is on" width="100%">
 
 **Phone gestures for everyday actions on Android.**
 
