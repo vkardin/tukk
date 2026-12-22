@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -63,16 +64,16 @@ internal fun BackgroundCard() {
             color = if (unrestricted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         )
         if (!unrestricted) {
-            TextButton(onClick = { context.openBatterySettings() }) { Text(stringResource(R.string.battery_open)) }
+            TextButton(onClick = { context.openBatterySettings() }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.battery_open)) }
         }
         Spacer(Modifier.height(8.dp))
         Text(stringResource(vendor.advice))
         if (vendor == Vendor.XIAOMI) {
-            TextButton(onClick = { context.openXiaomiAutostart() }) { Text(stringResource(R.string.autostart_open)) }
+            TextButton(onClick = { context.openXiaomiAutostart() }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.autostart_open)) }
         }
         Spacer(Modifier.height(4.dp))
         Text(stringResource(R.string.screen_warning), style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = {
+        TextButton(contentPadding = PaddingValues(0.dp), onClick = {
             context.startSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
         }) { Text(stringResource(R.string.system_settings)) }
     }

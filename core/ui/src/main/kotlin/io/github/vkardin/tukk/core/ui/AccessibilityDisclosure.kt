@@ -3,6 +3,7 @@ package io.github.vkardin.tukk.core.ui
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -14,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 
 /**
  * Prominent disclosure shown before sending the user to the accessibility settings,
@@ -25,7 +27,7 @@ fun AccessibilityDisclosure(connected: Boolean) {
     var confirmation by remember { mutableStateOf(false) }
     if (connected) Text(stringResource(R.string.accessibility_ready), color = MaterialTheme.colorScheme.primary)
     Text(stringResource(R.string.accessibility_body), style = MaterialTheme.typography.bodyMedium)
-    TextButton(onClick = { confirmation = true }) { Text(stringResource(R.string.open_accessibility)) }
+    TextButton(onClick = { confirmation = true }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.open_accessibility)) }
     if (confirmation) {
         AlertDialog(
             onDismissRequest = { confirmation = false },

@@ -100,8 +100,8 @@ fun GestureIcon(kind: TriggerKind, modifier: Modifier = Modifier.size(52.dp)) {
                 arc(24f, 24f, 21f, 157f, 46f); arc(24f, 24f, 21f, -23f, 46f)
             }
             TriggerKind.CHOP -> {
-                rotate(38f, Offset(18f * u, 34f * u)) { phone(12f, 6f, 14f, 26f) }
-                arc(12f, 40f, 34f, -78f, 26f); arc(12f, 40f, 28f, -84f, 20f)
+                rotate(-32f, Offset(19f * u, 28f * u)) { phone(12f, 14f, 14f, 27f) }
+                arc(14f, 42f, 26f, -62f, 42f); arc(14f, 42f, 33f, -58f, 36f)
             }
             TriggerKind.BACK_TAP -> {
                 phone(6f, 10f)

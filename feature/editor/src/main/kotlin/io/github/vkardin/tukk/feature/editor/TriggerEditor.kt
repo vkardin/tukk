@@ -140,7 +140,7 @@ private fun TriggerEditor(config: TriggerConfig, viewModel: EditorViewModel, onB
             }
             if (config.action.needsPackage) {
                 val label = remember(config.packageName) { appLabel(context.packageManager, config.packageName) }
-                TextButton(onClick = { showApps = true }) { Text(label ?: stringResource(R.string.choose_app)) }
+                TextButton(onClick = { showApps = true }, contentPadding = PaddingValues(0.dp)) { Text(label ?: stringResource(R.string.choose_app)) }
             }
             if (config.action.needsPackage || config.action == ActionKind.CAMERA) {
                 Text(stringResource(R.string.launch_hint), style = MaterialTheme.typography.bodySmall)
@@ -168,7 +168,7 @@ private fun TriggerEditor(config: TriggerConfig, viewModel: EditorViewModel, onB
         if (config.action.changesRingerMode && !soundGranted) {
             SettingsCard {
                 Text(stringResource(R.string.dnd_body))
-                TextButton(onClick = { context.startSettings(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }) {
+                TextButton(onClick = { context.startSettings(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }, contentPadding = PaddingValues(0.dp)) {
                     Text(stringResource(R.string.grant_access))
                 }
             }
@@ -256,7 +256,7 @@ private fun TriggerEditor(config: TriggerConfig, viewModel: EditorViewModel, onB
                 steps = (cooldown.last - cooldown.first) / 100 - 1,
             )
         }
-        TextButton(onClick = { confirmRemove = true }) {
+        TextButton(onClick = { confirmRemove = true }, contentPadding = PaddingValues(0.dp)) {
             Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error)
         }
     }
