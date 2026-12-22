@@ -1,7 +1,5 @@
 <resources>
     <string name="app_name">Tukk</string>
-    <string name="active">Жевріє · жести активні</string>
-    <string name="paused">Тліє · жести на паузі</string>
     <string name="gestures">Жести</string>
     <string name="pause">Пауза</string>
     <string name="permission_title">Сповіщення про роботу жестів</string>

@@ -116,7 +116,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, test and send a pull re
 
 [MIT](LICENSE) © vkardin
 
-Tukk bundles the [Sora](https://github.com/sora-xor/sora-font) and [Inter](https://github.com/rsms/inter)
+Tukk bundles the [Geologica](https://github.com/googlefonts/geologica) and [Onest](https://github.com/simpals/onest)
 typefaces, licensed under the SIL Open Font License.
 
 <!-- project-family:start -->

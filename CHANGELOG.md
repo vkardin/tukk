@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- New look. The main block shows what Tukk feels: the live movement of the phone and the line a shake has to cross. When a gesture fires, it flashes.
+- Each gesture has a drawing of what to do with the phone.
+- Larger type, no boxes inside boxes, calmer settings.
+
 ## 1.0.0
 
 - First public release. Gestures, actions and settings are the same as in 0.4.0.

@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -24,11 +26,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,7 +42,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -54,7 +59,7 @@ import io.github.vkardin.tukk.core.model.TriggerKind
 import io.github.vkardin.tukk.core.model.VolumeSequence
 import io.github.vkardin.tukk.core.ui.AccessibilityDisclosure
 import io.github.vkardin.tukk.core.ui.ChoiceRow
-import io.github.vkardin.tukk.core.ui.GestureBadge
+import io.github.vkardin.tukk.core.ui.GestureIcon
 import io.github.vkardin.tukk.core.ui.R
 import io.github.vkardin.tukk.core.ui.SectionTitle
 import io.github.vkardin.tukk.core.ui.SettingsCard
@@ -102,9 +107,13 @@ private fun TriggerEditor(config: TriggerConfig, viewModel: EditorViewModel, onB
         Modifier.widthIn(max = 600.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        TextButton(onClick = onBack) { Text("‹ " + stringResource(R.string.back)) }
+        TextButton(onClick = onBack, contentPadding = PaddingValues(end = 12.dp)) {
+            Icon(painterResource(R.drawable.ic_back), null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.back))
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            GestureBadge(config.kind)
+            GestureIcon(config.kind)
             Spacer(Modifier.width(16.dp))
             Text(stringResource(config.kind.title), style = MaterialTheme.typography.headlineMedium)
         }
@@ -121,12 +130,14 @@ private fun TriggerEditor(config: TriggerConfig, viewModel: EditorViewModel, onB
 
         SectionTitle(R.string.action)
         SettingsCard {
-            ListItem(
-                headlineContent = { Text(stringResource(config.action.title), style = MaterialTheme.typography.titleMedium) },
-                trailingContent = { Text("›") },
-                modifier = Modifier.clickable { showActions = true },
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            )
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainer)
+                    .clickable { showActions = true }.padding(horizontal = 18.dp, vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(config.action.title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                Icon(painterResource(R.drawable.ic_next), null, tint = MaterialTheme.colorScheme.primary)
+            }
             if (config.action.needsPackage) {
                 val label = remember(config.packageName) { appLabel(context.packageManager, config.packageName) }
                 TextButton(onClick = { showApps = true }) { Text(label ?: stringResource(R.string.choose_app)) }
@@ -191,7 +202,7 @@ private fun TriggerEditor(config: TriggerConfig, viewModel: EditorViewModel, onB
                 SectionTitle(R.string.tap_count)
                 ChoiceRow(R.string.double_tap, config.taps == 2) { onChange(config.copy(taps = 2)) }
                 ChoiceRow(R.string.triple_tap, config.taps == 3) { onChange(config.copy(taps = 3)) }
-                Button(onClick = { calibration = true }) { Text(stringResource(R.string.calibrate)) }
+                Button(onClick = { calibration = true }, shape = MaterialTheme.shapes.small) { Text(stringResource(R.string.calibrate)) }
             }
         }
         if (config.kind == TriggerKind.VOLUME) {
@@ -204,7 +215,10 @@ private fun TriggerEditor(config: TriggerConfig, viewModel: EditorViewModel, onB
                 }
             }
         } else {
-            OutlinedButton(onClick = { preview = true }, modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = { preview = true }, shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            ) {
                 Text(stringResource(R.string.test_gesture))
             }
         }
@@ -254,6 +268,7 @@ private fun TriggerEditor(config: TriggerConfig, viewModel: EditorViewModel, onB
                 items(ActionKind.entries) { action ->
                     val supported = viewModel.isSupported(action)
                     ListItem(
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         headlineContent = { Text(stringResource(action.title)) },
                         supportingContent = { if (!supported) Text(stringResource(R.string.unsupported)) },
                         modifier = Modifier.clickable(enabled = supported) {
@@ -323,7 +338,7 @@ private fun AppPicker(onDismiss: () -> Unit, onChoose: (String) -> Unit) {
             if (apps == null) item { CircularProgressIndicator() }
             if (apps?.isEmpty() == true) item { Text(stringResource(R.string.no_apps)) }
             items(apps.orEmpty(), key = { it.first }) { (pkg, label) ->
-                ListItem(headlineContent = { Text(label) }, modifier = Modifier.clickable { onChoose(pkg) })
+                ListItem({ Text(label) }, colors = ListItemDefaults.colors(containerColor = Color.Transparent), modifier = Modifier.clickable { onChoose(pkg) })
             }
         }
     }

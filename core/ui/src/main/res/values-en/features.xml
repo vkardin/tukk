@@ -1,7 +1,7 @@
 <resources>
     <string name="home">Home</string>
+    <string name="motion_hint">This is your phone moving. Above the line is a shake.</string>
     <string name="my_gestures">My gestures</string>
-    <string name="home_subtitle">A small gesture. A useful action.</string>
     <string name="add_gesture">Add gesture</string>
     <string name="choose_gesture">Choose a gesture</string>
     <string name="shake">Shake</string>

@@ -22,14 +22,6 @@ val TriggerKind.hint: Int get() = when (this) {
     TriggerKind.VOLUME -> R.string.volume_help
 }
 
-val TriggerKind.symbol: String get() = when (this) {
-    TriggerKind.SHAKE -> "↔"
-    TriggerKind.CHOP -> "⌁"
-    TriggerKind.BACK_TAP -> "∙∙"
-    TriggerKind.FACE_DOWN -> "↷"
-    TriggerKind.VOLUME -> "±"
-}
-
 @get:StringRes
 val ActionKind.title: Int get() = when (this) {
     ActionKind.TORCH -> R.string.action_torch

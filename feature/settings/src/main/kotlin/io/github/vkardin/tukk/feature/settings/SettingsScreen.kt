@@ -65,7 +65,7 @@ fun SettingsScreen(
 
         SectionTitle(R.string.language)
         SettingsCard {
-            TextButton(onClick = onLanguage, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.language)) }
+            TextButton(onClick = onLanguage) { Text(stringResource(R.string.language)) }
         }
 
         SectionTitle(R.string.background_title)

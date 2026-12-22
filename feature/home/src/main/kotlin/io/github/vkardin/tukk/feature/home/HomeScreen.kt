@@ -3,7 +3,6 @@ package io.github.vkardin.tukk.feature.home
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,19 +16,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,17 +32,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.vkardin.tukk.core.model.TriggerConfig
 import io.github.vkardin.tukk.core.model.TriggerKind
 import io.github.vkardin.tukk.core.ui.Ember
-import io.github.vkardin.tukk.core.ui.GestureBadge
+import io.github.vkardin.tukk.core.ui.GestureIcon
 import io.github.vkardin.tukk.core.ui.R
 import io.github.vkardin.tukk.core.ui.hint
 import io.github.vkardin.tukk.core.ui.rememberResumeCount
@@ -72,99 +67,69 @@ fun HomeScreen(
     val colors = MaterialTheme.colorScheme
     val added = triggers.filter { it.added }
 
-    LazyColumn(
-        Modifier.widthIn(max = 600.dp).fillMaxWidth(),
-        contentPadding = PaddingValues(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    val edge = Modifier.padding(horizontal = 24.dp)
+    LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxWidth(), contentPadding = PaddingValues(top = 16.dp, bottom = 32.dp)) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(edge.padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Ember(
                     pulse, running,
-                    Modifier.size(42.dp).combinedClickable(onClick = {}, onLongClick = onEmberLongPress),
+                    Modifier.size(36.dp).combinedClickable(onClick = {}, onLongClick = onEmberLongPress),
                 )
-                Spacer(Modifier.width(12.dp))
-                Text("tukk", style = MaterialTheme.typography.headlineLarge)
+                Spacer(Modifier.width(10.dp))
+                Text("tukk", style = MaterialTheme.typography.headlineMedium)
             }
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.home_subtitle), color = colors.onSurfaceVariant)
         }
         item {
-            Card(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer),
-            ) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth().toggleable(running, role = Role.Switch, onValueChange = onToggleService),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                stringResource(if (running) R.string.active else R.string.paused),
-                                color = if (running) colors.primary else colors.onSurface,
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                stringResource(R.string.active_count, added.count { it.enabled }, added.size),
-                                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
-                            )
-                        }
-                        Switch(running, onCheckedChange = null)
-                    }
-                    if (sos) {
-                        Button(onClick = viewModel::stopSos) { Text(stringResource(R.string.stop_sos)) }
-                    }
-                }
+            val shake = triggers.firstOrNull { it.kind == TriggerKind.SHAKE }
+            Hearth(
+                running = running, pulse = pulse, threshold = shake?.threshold ?: TriggerConfig.DEFAULT_THRESHOLD,
+                enabled = added.count { it.enabled }, total = added.size, onToggle = onToggleService,
+            )
+        }
+        if (sos) item {
+            Button(viewModel::stopSos, edge.padding(top = 16.dp).fillMaxWidth().heightIn(min = 56.dp), shape = MaterialTheme.shapes.small) {
+                Text(stringResource(R.string.stop_sos))
             }
         }
         if (failure) item {
-            Text(stringResource(R.string.action_failed), color = colors.error)
+            Text(stringResource(R.string.action_failed), edge.padding(top = 16.dp), color = colors.error)
         }
         item {
-            val addLabel = stringResource(R.string.add_gesture)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.my_gestures), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = { showAdd = true }, enabled = added.size < triggers.size) {
-                    Text("+", fontSize = 26.sp, modifier = Modifier.semantics { contentDescription = addLabel })
-                }
-            }
+            Text(stringResource(R.string.my_gestures), edge.padding(top = 28.dp, bottom = 4.dp), style = MaterialTheme.typography.titleLarge)
         }
         items(added, key = { it.kind.name }) { config ->
             val available = viewModel.isAvailable(config.kind)
             val label = stringResource(config.kind.title)
-            Card(
-                onClick = { onEdit(config.kind) },
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer),
+            Row(
+                Modifier.fillMaxWidth().clickable { onEdit(config.kind) }.padding(horizontal = 24.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GestureBadge(config.kind)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(label, style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(5.dp))
-                        Text(
-                            stringResource(if (available) config.action.title else R.string.unsupported),
-                            color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                    Switch(
-                        checked = config.enabled, enabled = available,
-                        onCheckedChange = {
-                            // A gesture that still lacks access or an app opens its editor instead.
-                            if (it && !viewModel.isReady(config)) onEdit(config.kind) else viewModel.setEnabled(config, it)
-                        },
-                        modifier = Modifier.semantics { contentDescription = label },
+                GestureIcon(config.kind)
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(label, style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        stringResource(if (available) config.action.title else R.string.unsupported),
+                        color = if (available && config.enabled) colors.primary else colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge,
                     )
                 }
+                Switch(
+                    checked = config.enabled, enabled = available,
+                    onCheckedChange = {
+                        // A gesture that still lacks access or an app opens its editor instead.
+                        if (it && !viewModel.isReady(config)) onEdit(config.kind) else viewModel.setEnabled(config, it)
+                    },
+                    modifier = Modifier.semantics { contentDescription = label },
+                )
             }
+            HorizontalDivider(edge, color = colors.outlineVariant)
         }
-        item {
-            OutlinedButton(
-                onClick = { showAdd = true }, enabled = added.size < triggers.size,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        if (added.size < triggers.size) item {
+            Button(
+                onClick = { showAdd = true }, shape = MaterialTheme.shapes.small,
+                modifier = edge.padding(top = 24.dp).fillMaxWidth().heightIn(min = 56.dp),
             ) { Text(stringResource(R.string.add_gesture)) }
         }
     }
@@ -179,9 +144,10 @@ fun HomeScreen(
                 items(triggers.filter { !it.added }, key = { it.kind.name }) { config ->
                     val available = viewModel.isAvailable(config.kind)
                     ListItem(
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         headlineContent = { Text(stringResource(config.kind.title)) },
                         supportingContent = { Text(stringResource(if (available) config.kind.hint else R.string.unsupported)) },
-                        leadingContent = { GestureBadge(config.kind) },
+                        leadingContent = { GestureIcon(config.kind) },
                         modifier = Modifier.clickable(enabled = available) {
                             viewModel.add(config)
                             showAdd = false

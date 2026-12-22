@@ -1,7 +1,5 @@
 <resources>
     <string name="app_name">Tukk</string>
-    <string name="active">Glowing · gestures active</string>
-    <string name="paused">Smoldering · gestures paused</string>
     <string name="gestures">Gestures</string>
     <string name="pause">Pause</string>
     <string name="permission_title">Gesture notifications</string>

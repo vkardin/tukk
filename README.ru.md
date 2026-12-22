@@ -103,7 +103,7 @@ APK появится в `app/build/outputs/apk/debug`, версия есть в 
 
 [MIT](LICENSE) © vkardin
 
-В Tukk встроены шрифты [Sora](https://github.com/sora-xor/sora-font) и [Inter](https://github.com/rsms/inter) по лицензии SIL Open Font License.
+В Tukk встроены шрифты [Geologica](https://github.com/googlefonts/geologica) и [Onest](https://github.com/simpals/onest) по лицензии SIL Open Font License.
 
 <!-- project-family:start -->
 ## Другие программы

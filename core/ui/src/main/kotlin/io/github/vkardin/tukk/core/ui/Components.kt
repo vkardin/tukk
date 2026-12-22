@@ -2,18 +2,13 @@ package io.github.vkardin.tukk.core.ui
 
 import android.os.SystemClock
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -21,9 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -36,31 +28,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.vkardin.tukk.core.model.TriggerKind
 import kotlinx.coroutines.delay
 
+/** Settings that belong together; no box around them, the heading above is enough. */
 @Composable
 fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
-    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
 }
 
 @Composable
 fun SectionTitle(@StringRes title: Int) {
-    Text(stringResource(title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    Text(stringResource(title), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleLarge)
 }
 
 /** A whole-row switch; TalkBack reads the label and the state together. */
@@ -89,17 +81,63 @@ fun ChoiceRow(@StringRes label: Int, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** What the hand does with the phone, drawn: the phone in the text colour, the movement in heat. */
 @Composable
-fun GestureBadge(kind: TriggerKind) {
-    Box(
-        Modifier.size(48.dp).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(15.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            kind.symbol, fontSize = 26.sp, color = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.clearAndSetSemantics {},
-        )
+fun GestureIcon(kind: TriggerKind, modifier: Modifier = Modifier.size(52.dp)) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val heat = MaterialTheme.colorScheme.primary
+    Canvas(modifier.clearAndSetSemantics {}) {
+        val u = size.minDimension / 48f
+        val line = Stroke(3f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        fun phone(x: Float, y: Float, w: Float = 16f, h: Float = 28f) =
+            drawRoundRect(ink, Offset(x * u, y * u), Size(w * u, h * u), CornerRadius(3.5f * u), style = line)
+        fun arc(cx: Float, cy: Float, r: Float, from: Float, sweep: Float) =
+            drawArc(heat, from, sweep, false, Offset((cx - r) * u, (cy - r) * u), Size(2 * r * u, 2 * r * u), style = line)
+        when (kind) {
+            TriggerKind.SHAKE -> {
+                phone(16f, 10f)
+                arc(24f, 24f, 15f, 150f, 60f); arc(24f, 24f, 15f, -30f, 60f)
+                arc(24f, 24f, 21f, 157f, 46f); arc(24f, 24f, 21f, -23f, 46f)
+            }
+            TriggerKind.CHOP -> {
+                rotate(38f, Offset(18f * u, 34f * u)) { phone(12f, 6f, 14f, 26f) }
+                arc(12f, 40f, 34f, -78f, 26f); arc(12f, 40f, 28f, -84f, 20f)
+            }
+            TriggerKind.BACK_TAP -> {
+                phone(6f, 10f)
+                drawCircle(heat, 3.4f * u, Offset(32f * u, 24f * u))
+                arc(32f, 24f, 8.5f, -55f, 110f); arc(32f, 24f, 14f, -50f, 100f)
+            }
+            TriggerKind.FACE_DOWN -> {
+                drawLine(ink, Offset(6f * u, 41f * u), Offset(42f * u, 41f * u), 3f * u, StrokeCap.Round)
+                drawRoundRect(ink, Offset(10f * u, 31f * u), Size(28f * u, 6f * u), CornerRadius(2.5f * u))
+                arc(24f, 24f, 14f, -170f, 150f)
+                val tip = Path().apply { moveTo(31f * u, 17.5f * u); lineTo(37.5f * u, 19.5f * u); lineTo(39.5f * u, 12.5f * u) }
+                drawPath(tip, heat, style = line)
+            }
+            TriggerKind.VOLUME -> {
+                phone(9f, 8f, 18f, 32f)
+                drawLine(heat, Offset(33f * u, 14f * u), Offset(33f * u, 21f * u), 4.5f * u, StrokeCap.Round)
+                drawLine(heat, Offset(33f * u, 28f * u), Offset(33f * u, 35f * u), 4.5f * u, StrokeCap.Round)
+                drawLine(heat, Offset(40f * u, 17.5f * u), Offset(45f * u, 17.5f * u), 2.5f * u, StrokeCap.Round)
+                drawLine(heat, Offset(42.5f * u, 15f * u), Offset(42.5f * u, 20f * u), 2.5f * u, StrokeCap.Round)
+                drawLine(heat, Offset(40f * u, 31.5f * u), Offset(45f * u, 31.5f * u), 2.5f * u, StrokeCap.Round)
+            }
+        }
     }
+}
+
+/** True for a moment after a gesture has fired. */
+@Composable
+fun rememberFlash(pulse: Long): Boolean {
+    var flashing by remember { mutableStateOf(false) }
+    LaunchedEffect(pulse) {
+        val remaining = FLASH_MS - (SystemClock.elapsedRealtime() - pulse)
+        flashing = pulse > 0 && remaining > 0
+        if (flashing) delay(remaining)
+        flashing = false
+    }
+    return flashing
 }
 
 /**
@@ -108,30 +146,14 @@ fun GestureBadge(kind: TriggerKind) {
  */
 @Composable
 fun Ember(pulse: Long, active: Boolean, modifier: Modifier = Modifier) {
-    var flashing by remember { mutableStateOf(false) }
-    LaunchedEffect(pulse) {
-        val remaining = FLASH_MS - (SystemClock.elapsedRealtime() - pulse)
-        flashing = pulse > 0 && remaining > 0
-        if (flashing) delay(remaining)
-        flashing = false
-    }
-    val glow by animateFloatAsState(if (flashing) 1f else 0f, label = "glow")
+    val flashing = rememberFlash(pulse)
     val drawable = when {
         flashing -> R.drawable.ic_ember_flash
         active -> R.drawable.ic_ember
         else -> R.drawable.ic_ember_dim
     }
     val description = stringResource(if (active) R.string.ember_active else R.string.ember_paused)
-    Box(modifier, contentAlignment = Alignment.Center) {
-        if (glow > 0f) {
-            Canvas(Modifier.fillMaxSize().scale(1.6f)) {
-                drawCircle(
-                    Brush.radialGradient(listOf(TukkColors.Heat.copy(alpha = 0.45f * glow), Color.Transparent)),
-                )
-            }
-        }
-        Image(painterResource(drawable), description, Modifier.fillMaxSize())
-    }
+    Image(painterResource(drawable), description, modifier)
 }
 
 private const val FLASH_MS = 600L

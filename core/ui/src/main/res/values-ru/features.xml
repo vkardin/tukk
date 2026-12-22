@@ -1,7 +1,7 @@
 <resources>
     <string name="home">Главная</string>
+    <string name="motion_hint">Это движение вашего телефона. Выше линии — встряска.</string>
     <string name="my_gestures">Мои жесты</string>
-    <string name="home_subtitle">Маленький жест. Удобное действие.</string>
     <string name="add_gesture">Добавить жест</string>
     <string name="choose_gesture">Выберите жест</string>
     <string name="shake">Встряхивание</string>
