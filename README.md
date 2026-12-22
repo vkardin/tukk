@@ -6,7 +6,8 @@
 <a href="https://vkardin.github.io/tukk/"><img src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/button-tukk-site-en.svg" height="46" alt="Website"></a>
 </p>
 
-<p align="center">Android 8 and newer · free · MIT</p>
+<p align="center">Android 8 and newer · free · MIT<br>
+<b>English</b> · <a href="README.ru.md">Русский</a> · <a href="README.uk.md">Українська</a></p>
 <!-- header:end -->
 
 **Tukk** turns phone gestures into everyday actions: shake the phone for the flashlight, flip it face down to silence it, tap the back to pause music. No accounts, no internet access, no data collection.
