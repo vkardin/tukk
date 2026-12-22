@@ -31,5 +31,22 @@
     <string name="background_title">Робота у фоні</string>
     <string name="background_advice">Якщо жести зупиняються, відкрийте системні налаштування застосунку й дозвольте фонову роботу. На Xiaomi також увімкніть автозапуск; на Samsung перевірте список застосунків у глибокому сні.</string>
     <string name="system_settings">Системні налаштування</string>
-    <string name="about_body">Tukk · vkardin\nЖести обробляються на телефоні. Без облікового запису, аналітики й доступу до мережі.</string>
+    <string name="about_body">Tukk · vkardin\nЖести обробляються на телефоні. Без облікового запису й аналітики. Мережа потрібна лише для оновлень застосунку.</string>
+    <string name="update_title">Оновлення</string>
+    <string name="update_check">Перевірити оновлення</string>
+    <string name="update_checking">Перевіряю…</string>
+    <string name="update_up_to_date">У вас остання версія</string>
+    <string name="update_available">Доступна версія %1$s</string>
+    <string name="update_install">Оновити</string>
+    <string name="update_downloading">Завантажую версію %1$s: %2$d%%</string>
+    <string name="update_permission">Android просить дозволити застосунку встановлювати оновлення. Увімкніть дозвіл і натисніть «Оновити» ще раз.</string>
+    <string name="update_permission_button">Відкрити дозвіл</string>
+    <string name="update_installing">Встановлюю версію %1$s…</string>
+    <string name="update_failed">Не вдалося оновити: %1$s</string>
+    <string name="update_store">Застосунок оновлює магазин, з якого його встановлено.</string>
+    <string name="update_dialog_title">Нова версія Tukk</string>
+    <string name="update_auto">Оновлювати автоматично</string>
+    <string name="update_auto_hint">Через Wi-Fi, коли застосунок закрито. Працює після першого оновлення зсередини застосунку.</string>
+    <string name="update_later">Пізніше</string>
+    <string name="update_dialog_text">Доступна версія %1$s. Вона завантажиться і встановиться тут, система може попросити підтвердження. Tukk на мить закриється, жести повернуться самі.</string>
 </resources>

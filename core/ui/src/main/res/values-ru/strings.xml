@@ -31,5 +31,22 @@
     <string name="background_title">Работа в фоне</string>
     <string name="background_advice">Если жесты останавливаются, откройте системные настройки приложения и разрешите работу в фоне. На Xiaomi также включите автозапуск; на Samsung проверьте список приложений в глубоком сне.</string>
     <string name="system_settings">Системные настройки</string>
-    <string name="about_body">Tukk · vkardin\nЖесты обрабатываются на телефоне. Без аккаунта, аналитики и доступа к сети.</string>
+    <string name="about_body">Tukk · vkardin\nЖесты обрабатываются на телефоне. Без аккаунта и аналитики. Сеть нужна только для обновлений приложения.</string>
+    <string name="update_title">Обновления</string>
+    <string name="update_check">Проверить обновления</string>
+    <string name="update_checking">Проверяю…</string>
+    <string name="update_up_to_date">У вас последняя версия</string>
+    <string name="update_available">Доступна версия %1$s</string>
+    <string name="update_install">Обновить</string>
+    <string name="update_downloading">Загружаю версию %1$s: %2$d%%</string>
+    <string name="update_permission">Android просит разрешить приложению устанавливать обновления. Включите разрешение и нажмите «Обновить» ещё раз.</string>
+    <string name="update_permission_button">Открыть разрешение</string>
+    <string name="update_installing">Устанавливаю версию %1$s…</string>
+    <string name="update_failed">Не удалось обновить: %1$s</string>
+    <string name="update_store">Приложение обновляет магазин, из которого его установили.</string>
+    <string name="update_dialog_title">Новая версия Tukk</string>
+    <string name="update_auto">Обновлять автоматически</string>
+    <string name="update_auto_hint">По Wi-Fi, когда приложение закрыто. Работает после первого обновления изнутри приложения.</string>
+    <string name="update_later">Позже</string>
+    <string name="update_dialog_text">Доступна версия %1$s. Она загрузится и установится здесь, система может попросить подтверждение. Tukk на мгновение закроется, жесты вернутся сами.</string>
 </resources>

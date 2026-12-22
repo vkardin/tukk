@@ -10,7 +10,7 @@
 <b>English</b> · <a href="README.ru.md">Русский</a> · <a href="README.uk.md">Українська</a></p>
 <!-- header:end -->
 
-**Tukk** turns phone gestures into everyday actions: shake the phone for the flashlight, flip it face down to silence it, tap the back to pause music. No accounts, no internet access, no data collection.
+**Tukk** turns phone gestures into everyday actions: shake the phone for the flashlight, flip it face down to silence it, tap the back to pause music. No accounts, no data collection.
 
 ## Install
 
@@ -31,7 +31,7 @@ otherwise some systems stop gestures in the background.
 - **Instant.** Gestures are recognized on the phone itself, and the action runs right away.
 - **Light on battery.** Only the sensors your gestures need are on, and with the screen off they are read in batches.
 - **No accidental triggers.** Pocket detection, cooldowns, call and charging pauses, and a live test for every gesture.
-- **Private.** No internet permission, no accounts, no analytics. Settings stay on the phone.
+- **Private.** No accounts, no analytics, settings stay on the phone. The network is used only to look for a new version on GitHub, and nothing is sent.
 
 ## Gestures
 

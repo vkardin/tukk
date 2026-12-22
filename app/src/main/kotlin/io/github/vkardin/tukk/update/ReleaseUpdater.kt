@@ -1,0 +1,319 @@
+package io.github.vkardin.tukk.update
+
+import android.app.ActivityManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.os.Build
+import androidx.core.content.FileProvider
+import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.vkardin.tukk.BuildConfig
+import io.github.vkardin.tukk.core.data.AppUpdater
+import io.github.vkardin.tukk.core.data.UpdateState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** The update feed: `latest.json` attached to the newest release. */
+internal data class LatestRelease(
+    val version: String,
+    val versionCode: Int,
+    val apk: String,
+    val sha256: String,
+    val size: Long,
+    val minSdk: Int = 26,
+)
+
+internal fun parseRelease(text: String): LatestRelease = JSONObject(text).run {
+    LatestRelease(getString("version"), getInt("versionCode"), getString("apk"), getString("sha256"), getLong("size"), optInt("minSdk", 26))
+}
+
+private const val FEED = "https://github.com/vkardin/tukk/releases/latest/download/latest.json"
+private const val RELEASES = "https://github.com/vkardin/tukk/releases/download/"
+private const val CHECK_EVERY_MS = 6 * 60 * 60 * 1000L
+private val STORES = setOf("com.android.vending", "com.google.android.feedback")
+
+/**
+ * MIUI and HyperOS abort a session that asks to install without the user ("INSTALL_FAILED_ABORTED:
+ * Permission denied"), although Android itself allows an app to update itself so. There the
+ * installer's own window is always asked for, and nothing is installed in the background.
+ */
+internal fun refusesSilentInstall(manufacturer: String, brand: String): Boolean =
+    listOf(manufacturer, brand).any { it.lowercase() in setOf("xiaomi", "redmi", "poco") }
+
+/** The same refusal by its message, for firmware the names above do not give away. */
+internal fun isSilentRefusal(message: String?): Boolean =
+    message != null && "INSTALL_FAILED_ABORTED" in message && "Permission denied" in message
+
+/**
+ * Updates an app installed from the project's GitHub releases.
+ *
+ * The APK is downloaded only from this project's releases, checked against the SHA-256 in the
+ * feed, and installed with the system installer, which also checks that it is signed with
+ * the same key as the installed app. Installing always closes the running app, so the automatic update
+ * runs only while the app is not on screen. RestartReceiver brings the gestures back afterwards.
+ */
+@Singleton
+class ReleaseUpdater @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+) : AppUpdater {
+    private val prefs = context.getSharedPreferences("app_update", Context.MODE_PRIVATE)
+    private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    override val state: StateFlow<UpdateState> = _state.asStateFlow()
+    private var latest: LatestRelease? = null
+    private val _auto = MutableStateFlow(prefs.getBoolean("auto", true))
+    override val auto: StateFlow<Boolean> = _auto.asStateFlow()
+
+    /** What this phone allows: silently, through the installer's window, or only by opening the file. */
+    private val silent: Boolean
+        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            !refusesSilentInstall(Build.MANUFACTURER, Build.BRAND) && !prefs.getBoolean("silent_refused", false)
+
+    override fun setAuto(enabled: Boolean) {
+        prefs.edit().putBoolean("auto", enabled).apply()
+        _auto.value = enabled
+    }
+
+    override fun installsItself(version: String): Boolean =
+        _auto.value && silent && supported &&
+            context.packageManager.canRequestPackageInstalls() &&
+            installer() == context.packageName && prefs.getString("auto_failed", null) != version
+
+    private fun onScreen(): Boolean {
+        val info = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(info)
+        return info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    }
+
+    override suspend fun autoInstall() {
+        if (!_auto.value || onScreen()) return
+        check()
+        val release = latest ?: return
+        if (_state.value !is UpdateState.Available || !installsItself(release.version)) return
+        try {
+            val apk = download(release)
+            if (onScreen()) {
+                _state.value = UpdateState.Available(release.version, release.size)
+                return
+            }
+            _state.value = UpdateState.Installing(release.version)
+            withContext(Dispatchers.IO) { commit(apk, background = true) }
+        } catch (_: Exception) {
+            // No connection or no space: the next run tries again, nobody has to know.
+            _state.value = UpdateState.Available(release.version, release.size)
+        }
+    }
+
+    /** The background install needs a confirmation after all: drop it, the app offers this version when opened. */
+    internal fun onConfirmationNeeded(sessionId: Int): Boolean {
+        if (sessionId != prefs.getInt("auto_session", -1)) return false
+        runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
+        autoFailed()
+        return true
+    }
+
+    private fun autoFailed() {
+        val release = latest
+        prefs.edit().remove("auto_session").putString("auto_failed", release?.version).apply()
+        _state.value = release?.let { UpdateState.Available(it.version, it.size) } ?: UpdateState.Idle
+    }
+
+    override val supported: Boolean by lazy { installer() !in STORES }
+
+    private fun installer(): String? = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getInstallerPackageName(context.packageName)
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    override suspend fun check(force: Boolean) {
+        if (!supported) return
+        val busy = _state.value
+        if (busy is UpdateState.Checking || busy is UpdateState.Downloading || busy is UpdateState.Installing) return
+        val now = System.currentTimeMillis()
+        if (!force && now - prefs.getLong("checked_at", 0) < CHECK_EVERY_MS) {
+            // Recently checked: show what was found then, without the network.
+            prefs.getString("feed", null)?.let { cached -> runCatching { offer(parseRelease(cached)) } }
+            return
+        }
+        _state.value = UpdateState.Checking
+        try {
+            val body = withContext(Dispatchers.IO) {
+                open(FEED) { input, _ -> input.readBytes().decodeToString() }
+            }
+            val release = parseRelease(body)
+            prefs.edit().putLong("checked_at", now).putString("feed", body).apply()
+            offer(release)
+        } catch (e: Exception) {
+            _state.value = if (force) UpdateState.Failed(e.message ?: e.javaClass.simpleName) else UpdateState.Idle
+        }
+    }
+
+    private fun offer(release: LatestRelease) {
+        val valid = release.apk.startsWith(RELEASES) && release.sha256.matches(Regex("[0-9a-f]{64}"))
+        if (valid && release.versionCode > BuildConfig.VERSION_CODE && Build.VERSION.SDK_INT >= release.minSdk) {
+            latest = release
+            _state.value = UpdateState.Available(release.version, release.size)
+        } else {
+            latest = null
+            _state.value = UpdateState.UpToDate
+        }
+    }
+
+    override suspend fun install() {
+        val release = latest ?: return
+        if (!context.packageManager.canRequestPackageInstalls()) {
+            _state.value = UpdateState.NeedsPermission(release.version)
+            return
+        }
+        try {
+            val apk = download(release)
+            _state.value = UpdateState.Installing(release.version)
+            withContext(Dispatchers.IO) { commit(apk, background = false) }
+        } catch (e: Exception) {
+            _state.value = UpdateState.Failed(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    private suspend fun download(release: LatestRelease): File = withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+        dir.listFiles()?.filter { it.name != "tukk-${release.version}.apk" }?.forEach { it.delete() }
+        val file = File(dir, "tukk-${release.version}.apk")
+        if (file.exists() && sha256(file) == release.sha256) return@withContext file
+        _state.value = UpdateState.Downloading(release.version, 0f)
+        val tmp = File(dir, file.name + ".part")
+        open(release.apk) { input, length ->
+            val total = length.takeIf { it > 0 } ?: release.size
+            tmp.outputStream().use { out ->
+                val buf = ByteArray(64 * 1024)
+                var done = 0L
+                var shown = -1
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    done += n
+                    val pct = (done * 100 / total.coerceAtLeast(1)).toInt()
+                    if (pct != shown) {
+                        shown = pct
+                        _state.value = UpdateState.Downloading(release.version, (done.toFloat() / total).coerceIn(0f, 1f))
+                    }
+                }
+            }
+        }
+        if (sha256(tmp) != release.sha256) {
+            tmp.delete()
+            throw IOException("checksum mismatch")
+        }
+        tmp.renameTo(file)
+        file
+    }
+
+    /** The only two requests the app ever makes: the feed and the APK, both from the project's releases. */
+    private fun <T> open(url: String, read: (InputStream, Long) -> T): T {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 30_000
+        try {
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${connection.responseCode}")
+            return connection.inputStream.use { read(it, connection.contentLengthLong) }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun commit(apk: File, background: Boolean) {
+        val installer = context.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+            setAppPackageName(context.packageName)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setRequireUserAction(
+                    if (silent) PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED else PackageInstaller.SessionParams.USER_ACTION_REQUIRED,
+                )
+            }
+        }
+        val id = installer.createSession(params)
+        // Written down before the commit: the install ends this process.
+        prefs.edit().apply {
+            if (background) putInt("auto_session", id) else remove("auto_session")
+        }.commit()
+        installer.openSession(id).use { session ->
+            session.openWrite("tukk.apk", 0, apk.length()).use { out ->
+                apk.inputStream().use { it.copyTo(out) }
+                session.fsync(out)
+            }
+            val intent = Intent(context, InstallReceiver::class.java)
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+            session.commit(PendingIntent.getBroadcast(context, id, intent, flags).intentSender)
+        }
+    }
+
+    /** Called by [InstallReceiver] when the system installer reports back. */
+    internal fun onInstallResult(sessionId: Int, success: Boolean, message: String?) {
+        val refused = !success && isSilentRefusal(message)
+        val wasSilent = silent
+        if (refused) prefs.edit().putBoolean("silent_refused", true).apply()
+        if (!success && sessionId == prefs.getInt("auto_session", -1)) return autoFailed()
+        if (refused && retry(wasSilent)) return
+        _state.value = if (success) UpdateState.UpToDate else UpdateState.Failed(message ?: "install failed")
+    }
+
+    /** The phone refused our session: ask once more with the installer's window, then hand the file to the system. */
+    private fun retry(wasSilent: Boolean): Boolean {
+        val release = latest ?: return false
+        val apk = File(File(context.cacheDir, "updates"), "tukk-${release.version}.apk")
+        if (!apk.exists()) return false
+        return runCatching {
+            if (wasSilent) {
+                commit(apk, background = false)
+            } else {
+                val uri = FileProvider.getUriForFile(context, context.packageName + ".updates", apk)
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                )
+                // The system's window takes over from here; closing it leaves the offer in place.
+                _state.value = UpdateState.Available(release.version, release.size)
+            }
+        }.isSuccess
+    }
+
+    override fun postpone(version: String) {
+        prefs.edit().putString("postponed", version).putLong("postponed_at", System.currentTimeMillis()).apply()
+    }
+
+    override fun isPostponed(version: String): Boolean =
+        prefs.getString("postponed", null) == version &&
+            System.currentTimeMillis() - prefs.getLong("postponed_at", 0) < 3 * 24 * 60 * 60 * 1000L
+
+    private fun sha256(file: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+}

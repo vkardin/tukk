@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.vkardin.tukk"
         minSdk = 26
         targetSdk = 37
-        versionCode = 6
-        versionName = "1.1.0"
+        versionCode = 7
+        versionName = "1.2.0"
     }
     // Release signing comes from the environment (CI secrets); without it the
     // release build is signed with the debug key, so it still builds locally.
@@ -70,4 +70,5 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    testImplementation(libs.junit)
 }

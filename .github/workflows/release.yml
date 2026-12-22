@@ -80,6 +80,14 @@ jobs:
           mkdir -p dist
           cp "app/build/outputs/apk/release/tukk-$VERSION-release.apk" "dist/tukk-$VERSION.apk"
           cp "app/build/outputs/bundle/release/tukk-$VERSION-release.aab" "dist/tukk-$VERSION.aab"
+      - name: Update feed for the app
+        run: |
+          CODE=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts)
+          APK="dist/tukk-$VERSION.apk"
+          cat > dist/latest.json <<JSON
+          {"version":"$VERSION","versionCode":$CODE,"apk":"https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/tukk-$VERSION.apk","sha256":"$(sha256sum "$APK" | cut -d' ' -f1)","size":$(stat -c%s "$APK"),"minSdk":26}
+          JSON
+          python3 -m json.tool dist/latest.json
       - name: Release notes from CHANGELOG.md
         run: |
           awk -v v="$VERSION" '$0 ~ "^## " { p = ($2 == v) ; next } p' CHANGELOG.md > notes.md
@@ -89,7 +97,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "v$VERSION" >/dev/null 2>&1; then
-            gh release upload "v$VERSION" "dist/tukk-$VERSION.apk" "dist/tukk-$VERSION.aab" --clobber
+            gh release upload "v$VERSION" "dist/tukk-$VERSION.apk" "dist/tukk-$VERSION.aab" dist/latest.json --clobber
           else
-            gh release create "v$VERSION" "dist/tukk-$VERSION.apk" "dist/tukk-$VERSION.aab" --target "$GITHUB_SHA" --title "Tukk $VERSION" --notes-file notes.md
+            gh release create "v$VERSION" "dist/tukk-$VERSION.apk" "dist/tukk-$VERSION.aab" dist/latest.json --target "$GITHUB_SHA" --title "Tukk $VERSION" --notes-file notes.md
           fi

@@ -78,6 +78,9 @@ fun SettingsScreen(
         SectionTitle(R.string.accessibility_title)
         SettingsCard { AccessibilityDisclosure(accessibility) }
 
+        SectionTitle(R.string.update_title)
+        UpdateCard(viewModel)
+
         SectionTitle(R.string.about)
         SettingsCard {
             Text(stringResource(R.string.version_label, versionName), style = MaterialTheme.typography.titleMedium)

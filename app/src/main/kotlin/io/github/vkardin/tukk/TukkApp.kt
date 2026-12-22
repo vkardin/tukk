@@ -29,6 +29,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.vkardin.tukk.core.data.UpdateState
 import io.github.vkardin.tukk.core.model.TriggerKind
 import io.github.vkardin.tukk.core.ui.R
 import io.github.vkardin.tukk.core.ui.TukkTheme
@@ -108,6 +109,36 @@ internal fun TukkApp(
                     )
                 }
             }
+        }
+
+        // A new version is offered once; its progress is shown in the settings.
+        val updater = viewModel.updater
+        val update by updater.state.collectAsStateWithLifecycle()
+        var updateSeen by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(Unit) { if (updater.supported) updater.check() }
+        val offered = (update as? UpdateState.Available)?.version
+        if (settings.onboarded && page == Page.HOME && offered != null && !updateSeen &&
+            !updater.isPostponed(offered) && !updater.installsItself(offered)
+        ) {
+            AlertDialog(
+                onDismissRequest = { updateSeen = true },
+                title = { Text(stringResource(R.string.update_dialog_title)) },
+                text = { Text(stringResource(R.string.update_dialog_text, offered)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        updateSeen = true
+                        editing = null
+                        page = Page.SETTINGS
+                        viewModel.installUpdate()
+                    }) { Text(stringResource(R.string.update_install)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        updateSeen = true
+                        updater.postpone(offered)
+                    }) { Text(stringResource(R.string.update_later)) }
+                },
+            )
         }
 
         if (showLanguage) {

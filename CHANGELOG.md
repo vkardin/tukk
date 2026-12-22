@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Tukk updates itself. A new version is offered when the app opens, and Settings has a check button and automatic updates: over Wi-Fi, while the app is closed. On Xiaomi, Redmi and POCO the system asks to confirm.
+- For this the app now has network access. It is used only to look for a new version on GitHub and download it; nothing is sent.
+
 ## 1.1.0
 
 - New look. The main block shows what Tukk feels: the live movement of the phone and the line a shake has to cross. When a gesture fires, it flashes.
