@@ -62,7 +62,7 @@ internal fun Hearth(
     onToggle: (Boolean) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val flash = running && rememberFlash(pulse)
+    val flash = rememberFlash(pulse) && running
     val ground by animateColorAsState(
         when {
             flash -> TukkColors.Spark

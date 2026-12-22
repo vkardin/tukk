@@ -271,7 +271,7 @@ class GestureService : Service(), SensorEventListener {
         val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_status)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.active))
+            .setContentText(getString(R.string.ember_active))
             .setContentIntent(open)
             .setOngoing(true)
             .setShowWhen(false)
