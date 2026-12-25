@@ -2,8 +2,8 @@
     <!-- Only for updates from the project's GitHub releases; nothing is sent. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Android lets an app update itself without asking each time only when that app installed the
-         current version; otherwise the user confirms. -->
+    <!-- Android lets an app update itself without asking; some firmware asks anyway, and then
+         a notification leads to the confirmation. -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application
@@ -27,6 +27,13 @@
         <receiver
             android:name=".update.InstallReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".update.UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <service
             android:name=".update.UpdateJob"
             android:exported="false"

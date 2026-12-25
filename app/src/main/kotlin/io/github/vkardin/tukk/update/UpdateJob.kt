@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
-/** Twice a day, over an unmetered network: installs a new version while the app is closed. */
+/** Four times a day: installs a new version while the app is closed, or tells about it where the phone wants a confirmation. */
 @AndroidEntryPoint
 class UpdateJob : JobService() {
     @Inject lateinit var updater: ReleaseUpdater
@@ -46,14 +46,15 @@ class UpdateJob : JobService() {
 
         fun schedule(context: Context) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
-            if (scheduler.getPendingJob(ID) != null) return
-            scheduler.schedule(
-                JobInfo.Builder(ID, ComponentName(context, UpdateJob::class.java))
-                    .setPeriodic(TimeUnit.HOURS.toMillis(12))
-                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
-                    .setRequiresBatteryNotLow(true)
-                    .build(),
-            )
+            val job = JobInfo.Builder(ID, ComponentName(context, UpdateJob::class.java))
+                .setPeriodic(TimeUnit.HOURS.toMillis(6))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setRequiresBatteryNotLow(true)
+                .setPersisted(true)
+                .build()
+            // An older version of the app may have left a job with other terms.
+            if (scheduler.getPendingJob(ID)?.intervalMillis == job.intervalMillis) return
+            scheduler.schedule(job)
         }
     }
 }

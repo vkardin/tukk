@@ -45,13 +45,24 @@ private const val RELEASES = "https://github.com/vkardin/tukk/releases/download/
 private const val CHECK_EVERY_MS = 6 * 60 * 60 * 1000L
 private val STORES = setOf("com.android.vending", "com.google.android.feedback")
 
+/** How long the app trusts a new version to install itself before it offers it when opened. */
+private const val PATIENCE_MS = 2 * 24 * 60 * 60 * 1000L
+
 /**
  * MIUI and HyperOS abort a session that asks to install without the user ("INSTALL_FAILED_ABORTED:
- * Permission denied"), although Android itself allows an app to update itself so. There the
- * installer's own window is always asked for, and nothing is installed in the background.
+ * Permission denied"), although Android itself allows an app to update itself so. There a
+ * notification offers the new version and the installer's own window is asked for.
+ * Other firmware on the same phones updates like any Android.
  */
-internal fun refusesSilentInstall(manufacturer: String, brand: String): Boolean =
-    listOf(manufacturer, brand).any { it.lowercase() in setOf("xiaomi", "redmi", "poco") }
+internal fun refusesSilentInstall(manufacturer: String, brand: String, miui: Boolean): Boolean =
+    miui && listOf(manufacturer, brand).any { it.lowercase() in setOf("xiaomi", "redmi", "poco") }
+
+/** Asks the firmware itself; when it does not answer, the phone counts as MIUI. */
+@Suppress("PrivateApi")
+private fun isMiui(): Boolean = runCatching {
+    val get = Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+    listOf("ro.miui.ui.version.name", "ro.mi.os.version.name").any { (get.invoke(null, it) as String).isNotEmpty() }
+}.getOrDefault(true)
 
 /** The same refusal by its message, for firmware the names above do not give away. */
 internal fun isSilentRefusal(message: String?): Boolean =
@@ -63,7 +74,8 @@ internal fun isSilentRefusal(message: String?): Boolean =
  * The APK is downloaded only from this project's releases, checked against the SHA-256 in the
  * feed, and installed with the system installer, which also checks that it is signed with
  * the same key as the installed app. Installing always closes the running app, so the automatic update
- * runs only while the app is not on screen. RestartReceiver brings the gestures back afterwards.
+ * runs only while the app is not on screen. RestartReceiver brings the gestures back afterwards;
+ * after an update started by hand a notification leads back.
  */
 @Singleton
 class ReleaseUpdater @Inject constructor(
@@ -76,20 +88,24 @@ class ReleaseUpdater @Inject constructor(
     private val _auto = MutableStateFlow(prefs.getBoolean("auto", true))
     override val auto: StateFlow<Boolean> = _auto.asStateFlow()
 
+    private val miui by lazy { isMiui() }
+
     /** What this phone allows: silently, through the installer's window, or only by opening the file. */
     private val silent: Boolean
         get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            !refusesSilentInstall(Build.MANUFACTURER, Build.BRAND) && !prefs.getBoolean("silent_refused", false)
+            !refusesSilentInstall(Build.MANUFACTURER, Build.BRAND, miui) && !prefs.getBoolean("silent_refused", false)
 
     override fun setAuto(enabled: Boolean) {
         prefs.edit().putBoolean("auto", enabled).apply()
         _auto.value = enabled
     }
 
+    /** An app may update itself without a question wherever it came from; a refusal is remembered for the version. */
+    private fun canInstallItself(version: String): Boolean =
+        _auto.value && silent && supported && prefs.getString("auto_failed", null) != version
+
     override fun installsItself(version: String): Boolean =
-        _auto.value && silent && supported &&
-            context.packageManager.canRequestPackageInstalls() &&
-            installer() == context.packageName && prefs.getString("auto_failed", null) != version
+        canInstallItself(version) && System.currentTimeMillis() - prefs.getLong("seen_at", 0) < PATIENCE_MS
 
     private fun onScreen(): Boolean {
         val info = ActivityManager.RunningAppProcessInfo()
@@ -98,10 +114,11 @@ class ReleaseUpdater @Inject constructor(
     }
 
     override suspend fun autoInstall() {
-        if (!_auto.value || onScreen()) return
-        check()
+        if (!supported || !_auto.value || onScreen()) return
+        look(byHand = false)
         val release = latest ?: return
-        if (_state.value !is UpdateState.Available || !installsItself(release.version)) return
+        if (_state.value !is UpdateState.Available) return
+        if (!canInstallItself(release.version)) return tell(release)
         try {
             val apk = download(release)
             if (onScreen()) {
@@ -124,10 +141,24 @@ class ReleaseUpdater @Inject constructor(
         return true
     }
 
+    /** Right after an update: true once if the user started it and so was thrown out of the app. */
+    internal fun takeReopen(): Boolean {
+        val at = prefs.getLong("by_hand_at", 0)
+        prefs.edit().remove("by_hand_at").remove("auto_session").remove("auto_failed").apply()
+        return System.currentTimeMillis() - at < 10 * 60 * 1000L
+    }
+
     private fun autoFailed() {
         val release = latest
         prefs.edit().remove("auto_session").putString("auto_failed", release?.version).apply()
         _state.value = release?.let { UpdateState.Available(it.version, it.size) } ?: UpdateState.Idle
+        release?.let(::tell)
+    }
+
+    /** This phone wants a confirmation: a notification, once per version, leads to the offer in the app. */
+    private fun tell(release: LatestRelease) {
+        if (prefs.getString("told", null) == release.version || isPostponed(release.version)) return
+        if (UpdateNotice.offer(context, release.version)) prefs.edit().putString("told", release.version).apply()
     }
 
     override val supported: Boolean by lazy { installer() !in STORES }
@@ -144,25 +175,32 @@ class ReleaseUpdater @Inject constructor(
     }
 
     override suspend fun check(force: Boolean) {
-        if (!supported) return
-        val busy = _state.value
-        if (busy is UpdateState.Checking || busy is UpdateState.Downloading || busy is UpdateState.Installing) return
+        if (!supported || busy()) return
         val now = System.currentTimeMillis()
         if (!force && now - prefs.getLong("checked_at", 0) < CHECK_EVERY_MS) {
             // Recently checked: show what was found then, without the network.
             prefs.getString("feed", null)?.let { cached -> runCatching { offer(parseRelease(cached)) } }
             return
         }
+        look(byHand = force)
+    }
+
+    private fun busy(): Boolean =
+        _state.value.let { it is UpdateState.Checking || it is UpdateState.Downloading || it is UpdateState.Installing }
+
+    /** Reads the feed. Only a check made by hand reports a failure. */
+    private suspend fun look(byHand: Boolean) {
+        if (busy()) return
         _state.value = UpdateState.Checking
         try {
             val body = withContext(Dispatchers.IO) {
                 open(FEED) { input, _ -> input.readBytes().decodeToString() }
             }
             val release = parseRelease(body)
-            prefs.edit().putLong("checked_at", now).putString("feed", body).apply()
+            prefs.edit().putLong("checked_at", System.currentTimeMillis()).putString("feed", body).apply()
             offer(release)
         } catch (e: Exception) {
-            _state.value = if (force) UpdateState.Failed(e.message ?: e.javaClass.simpleName) else UpdateState.Idle
+            _state.value = if (byHand) UpdateState.Failed(e.message ?: e.javaClass.simpleName) else UpdateState.Idle
         }
     }
 
@@ -170,6 +208,9 @@ class ReleaseUpdater @Inject constructor(
         val valid = release.apk.startsWith(RELEASES) && release.sha256.matches(Regex("[0-9a-f]{64}"))
         if (valid && release.versionCode > BuildConfig.VERSION_CODE && Build.VERSION.SDK_INT >= release.minSdk) {
             latest = release
+            if (prefs.getString("seen", null) != release.version) {
+                prefs.edit().putString("seen", release.version).putLong("seen_at", System.currentTimeMillis()).apply()
+            }
             _state.value = UpdateState.Available(release.version, release.size)
         } else {
             latest = null
@@ -179,7 +220,8 @@ class ReleaseUpdater @Inject constructor(
 
     override suspend fun install() {
         val release = latest ?: return
-        if (!context.packageManager.canRequestPackageInstalls()) {
+        // Without a question Android needs no permission either; with one, it has to be on first.
+        if (!silent && !context.packageManager.canRequestPackageInstalls()) {
             _state.value = UpdateState.NeedsPermission(release.version)
             return
         }
@@ -252,7 +294,7 @@ class ReleaseUpdater @Inject constructor(
         val id = installer.createSession(params)
         // Written down before the commit: the install ends this process.
         prefs.edit().apply {
-            if (background) putInt("auto_session", id) else remove("auto_session")
+            if (background) putInt("auto_session", id) else remove("auto_session").putLong("by_hand_at", System.currentTimeMillis())
         }.commit()
         installer.openSession(id).use { session ->
             session.openWrite("tukk.apk", 0, apk.length()).use { out ->
