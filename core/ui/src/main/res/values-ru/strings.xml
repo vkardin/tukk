@@ -46,7 +46,10 @@
     <string name="update_store">Приложение обновляет магазин, из которого его установили.</string>
     <string name="update_dialog_title">Новая версия Tukk</string>
     <string name="update_auto">Обновлять автоматически</string>
-    <string name="update_auto_hint">По Wi-Fi, когда приложение закрыто. Работает после первого обновления изнутри приложения.</string>
+    <string name="update_auto_hint">Когда приложение закрыто. Если телефон просит подтвердить установку, придёт уведомление.</string>
+    <string name="update_notice">Версия %1$s. Нажмите, чтобы обновить.</string>
+    <string name="update_done_title">Tukk обновлено</string>
+    <string name="update_done_body">Нажмите, чтобы вернуться в приложение.</string>
     <string name="update_later">Позже</string>
     <string name="update_dialog_text">Доступна версия %1$s. Она загрузится и установится здесь, система может попросить подтверждение. Tukk на мгновение закроется, жесты вернутся сами.</string>
 </resources>

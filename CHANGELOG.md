@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- Updates work the same way in all the apps now. A new version installs itself while the app is closed, on any network. Android asks once to allow it.
+- Where the phone wants a confirmation (Xiaomi, Redmi and POCO with MIUI or HyperOS, Android 11 and older), a notification tells about the new version and leads to it.
+- After an update started by hand a notification leads back to the app.
+
 ## 1.2.1
 
 - A gesture you add works at once if it needs no extra access. Before, it stayed off until you switched it on.

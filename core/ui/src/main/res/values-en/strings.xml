@@ -46,7 +46,10 @@
     <string name="update_store">The store you installed the app from keeps it up to date.</string>
     <string name="update_dialog_title">New version of Tukk</string>
     <string name="update_auto">Update automatically</string>
-    <string name="update_auto_hint">Over Wi-Fi, while the app is closed. Works after the first update made from inside the app.</string>
+    <string name="update_auto_hint">While the app is closed. If the phone wants a confirmation, a notification asks for it.</string>
+    <string name="update_notice">Version %1$s. Tap to update.</string>
+    <string name="update_done_title">Tukk is updated</string>
+    <string name="update_done_body">Tap to go back to the app.</string>
     <string name="update_later">Later</string>
     <string name="update_dialog_text">Version %1$s is available. It downloads and installs right here; the system may ask you to confirm. Tukk closes for a moment, and the gestures come back by themselves.</string>
 </resources>

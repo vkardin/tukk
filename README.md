@@ -17,6 +17,7 @@
 Download the APK from the [latest release](https://github.com/vkardin/tukk/releases/latest) and open it
 on your phone. Android asks to allow installs from your browser or file manager the first time.
 A Google Play listing is planned.
+After that the app updates itself while it is closed; Android asks once to allow it.
 
 If Play Protect blocks the install, tap **OK** and allow it for this app, or pause the scan while
 you install. If the accessibility switch is greyed out ("Access denied"), open **Settings → Apps →

@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.vkardin.tukk"
         minSdk = 26
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.2.1"
+        versionCode = 9
+        versionName = "1.3.0"
     }
     // Release signing comes from the environment (CI secrets); without it the
     // release build is signed with the debug key, so it still builds locally.
