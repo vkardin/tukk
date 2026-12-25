@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- A gesture you add works at once if it needs no extra access. Before, it stayed off until you switched it on.
+
 ## 1.2.0
 
 - Tukk updates itself. A new version is offered when the app opens, and Settings has a check button and automatic updates: over Wi-Fi, while the app is closed. On Xiaomi, Redmi and POCO the system asks to confirm.

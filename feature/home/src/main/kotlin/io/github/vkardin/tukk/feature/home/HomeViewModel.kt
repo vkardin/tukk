@@ -34,8 +34,9 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { repository.save(config.copy(enabled = enabled)) }
     }
 
+    /** A gesture that is ready to work starts working at once; one that still needs access or calibration waits in the editor. */
     fun add(config: TriggerConfig) {
-        viewModelScope.launch { repository.save(config.copy(added = true, enabled = false)) }
+        viewModelScope.launch { repository.save(config.copy(added = true, enabled = capabilities.isReady(config))) }
     }
 
     fun stopSos() = torch.stopSos()
